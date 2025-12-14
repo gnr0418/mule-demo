@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="70a3982d-0e0a-4c29-bb77-adab2ab666a5" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<http:request-config name="HTTP_Request_configuration" doc:name="HTTP Request configuration" doc:id="e2f473c6-7396-4a62-b6e4-a23d3ddb41bd" />
+	<http:request-config name="HTTP_Request_configuration1" doc:name="HTTP Request configuration" doc:id="dcfa6b78-2299-4030-8d6c-b982acdf8592" basePath="/objects">
+		<http:request-connection host="https://api.restful-api.dev" protocol="HTTPS"/>
+	</http:request-config>
+	<flow name="errorhandlingFlow" doc:id="6f51c92f-8f7e-4a9d-951d-a61f594a2d03" >
+		<http:listener doc:name="Listener" doc:id="737b5a90-ad28-4da9-afff-7a287294201e" path="/error" config-ref="HTTP_Listener_config">
+			<http:error-response statusCode="#[vars.httpstatus]">
+				<http:body ><![CDATA[#[payload]]]></http:body>
+			</http:error-response>
+		</http:listener>
+		<set-variable value="apple" doc:name="Set Variable" doc:id="cf0523db-2c13-4a65-a28c-dcc917abaccd" variableName="fruit"/>
+		<logger level="INFO" doc:name="Logger" doc:id="ea2d2fd7-4d30-4fba-8d3e-cb459c733974" message="### start the flow "/>
+		<http:request method="POST" doc:name="Request" doc:id="c8c481a6-272d-4158-9ec5-018b85f3adc6" config-ref="HTTP_Request_configuration1" url="https://api.restful-api.dev/objects"/>
+		<ee:transform doc:name="Transform Message" doc:id="71f9a0aa-845b-4c1f-9fed-036a0ebbde77" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<logger level="INFO" doc:name="Logger" doc:id="719cb747-e19e-4cb9-9fc9-3d55b616bf4b" message="### end of the flow"/>
+		<error-handler >
+			<on-error-propagate enableNotifications="true" logException="true" doc:name="On Error Propagate" doc:id="9c1a2905-fe98-464e-8a46-ed124504b315" >
+				<ee:transform doc:name="Transform Message" doc:id="1aa672b8-08b5-4fb4-812f-b928e0159214">
+					<ee:message>
+						<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+	//"transactionNotification": error,
+"error":error.description,
+"transactionTime": now ()	
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+				<set-variable value="400" doc:name="Set Variable" doc:id="e23eea8b-6360-489c-ac2d-a57b358f6456" variableName="httpStatus"/>
+				<logger level="INFO" doc:name="Logger" doc:id="55b8b6ba-51fa-41fc-9eef-46edcef703c4" message="#[payload]" />
+			</on-error-propagate>
+		</error-handler>
+	</flow>
+</mule>
